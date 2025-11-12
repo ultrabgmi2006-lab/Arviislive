@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>YT Live Promotion - Word Race</title>
+<style>
+  :root{
+    --gap:12px;
+    --bg:#0b1220;
+    --accent:#ef4444;
+    --muted:#94a3b8;
+    --card:#111827;
+    --text:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;font-family:Inter,system-ui,Segoe UI,Roboto;background:var(--bg);color:var(--text);}
+  body{display:flex;flex-direction:column;}
+  
+  /* LAYOUT */
+  .app{display:grid;grid-template-columns:400px 1fr;gap:var(--gap);padding:var(--gap);height:100%;}
+  @media(max-width:850px){
+    .app{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto;overflow:auto;}
+  }
+
+  .panel{background:rgba(255,255,255,0.03);border-radius:12px;padding:14px;box-shadow:0 4px 16px rgba(0,0,0,0.5);}
+  .main-area{display:flex;flex-direction:column;gap:var(--gap);}
+  
+  /* Controls */
+  .controls{display:flex;flex-direction:column;gap:10px}
+  label{font-size:13px;color:var(--muted)}
+  input,select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit;}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{padding:10px 12px;border-radius:8px;border:none;background:var(--accent);color:white;cursor:pointer;font-weight:600;}
+  .btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.2);}
+  .btn:active{transform:scale(0.97);}
+  .searchbar{display:flex;gap:8px;align-items:flex-end;}
+  
+  /* Leaderboard */
+  .leaderboard{margin-top:10px;display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto;}
+  .lb-item{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:8px;background:rgba(255,255,255,0.05);cursor:pointer;transition:background 0.2s;}
+  .lb-item:hover{background:rgba(255,255,255,0.1);}
+  .avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(90deg,#334155,#0ea5a4);display:flex;align-items:center;justify-content:center;font-weight:700;color:white;}
+  .counts{font-weight:700}
+  
+  /* Chats */
+  .box{background:var(--card);border-radius:10px;padding:10px;flex:1;display:flex;flex-direction:column;gap:8px;resize:vertical;overflow:auto;}
+  .chat-list{overflow:auto;max-height:60vh;}
+  .chat-msg{padding:8px;border-radius:8px;background:rgba(255,255,255,0.05);display:flex;gap:8px;align-items:flex-start;word-break:break-word;}
+  .chat-msg .who{font-weight:700;font-size:13px;}
+  .chat-msg .text{font-size:14px;color:#dbeafe;}
+  .small{font-size:12px;color:var(--muted);}
+  .badge{background:rgba(255,255,255,0.06);padding:6px 8px;border-radius:8px;font-weight:700;}
+  
+  @media(max-width:600px){
+    .avatar{width:32px;height:32px;font-size:13px;}
+    .lb-item{padding:6px;}
+    .btn{padding:8px;}
+    .panel{padding:10px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- LEFT SIDE -->
+  <div class="panel">
+    <h3 style="margin:0 0 10px 0">🎯 Word Race Control</h3>
+    <div class="controls">
+      <div class="searchbar">
+        <label style="flex:1">
+          Target word:
+          <input id="targetWord" type="text" value="REDEEM" placeholder="e.g. ULTRACODE"/>
+        </label>
+        <button id="refreshBtn" class="btn secondary">🔁</button>
+      </div>
+      <div class="row">
+        <label style="flex:1">
+          Time window (sec):
+          <input id="timeWindow" type="number" min="1" max="10" value="5"/>
+        </label>
+        <label style="width:100px">
+          Top N:
+          <select id="topN"><option>5</option><option selected>10</option></select>
+        </label>
+      </div>
+      <div class="row">
+        <button id="startBtn" class="btn">Start</button>
+        <button id="stopBtn" class="btn secondary">Stop</button>
+        <button id="clearBtn" class="btn secondary">Clear</button>
+      </div>
+      <div class="row">
+        <label class="small"><input type="checkbox" id="simulateToggle"> Simulate Chat</label>
+        <label class="small"><input type="checkbox" id="autoScroll" checked> Auto Scroll</label>
+      </div>
+
+      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.1)"/>
+      <h4 style="margin:5px 0;">🏆 Leaderboard</h4>
+      <div id="leaderboard" class="leaderboard"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT SIDE -->
+  <div class="main-area">
+    <div class="row" style="gap:12px;flex-wrap:wrap;">
+      <div class="box" id="selectedUserBox">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div><strong id="selectedUserTitle">Selected user: (none)</strong></div>
+          <div class="badge" id="selectedUserBadge">0 msgs</div>
+        </div>
+        <div id="selectedUserChats" class="chat-list"></div>
+      </div>
+
+      <div class="box" id="liveChatBox">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>All Live Chats</strong>
+          <span class="small">📡</span>
+        </div>
+        <div id="allChats" class="chat-list"></div>
+      </div>
+    </div>
+    <div class="box" style="min-height:100px;">
+      <strong>📊 Stats</strong>
+      <div class="small">Active users: <span id="userCount">0</span> | Total msgs: <span id="msgCount">0</span></div>
+      <div class="small">Last update: <span id="lastUpdate">—</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const targetInput=document.getElementById("targetWord");
+const refreshBtn=document.getElementById("refreshBtn");
+const leaderboardEl=document.getElementById("leaderboard");
+const allChatsEl=document.getElementById("allChats");
+const selectedUserChatsEl=document.getElementById("selectedUserChats");
+const selectedUserTitle=document.getElementById("selectedUserTitle");
+const selectedUserBadge=document.getElementById("selectedUserBadge");
+const simulateToggle=document.getElementById("simulateToggle");
+const autoScroll=document.getElementById("autoScroll");
+const userCountEl=document.getElementById("userCount");
+const msgCountEl=document.getElementById("msgCount");
+const lastUpdateEl=document.getElementById("lastUpdate");
+const timeWindowInput=document.getElementById("timeWindow");
+const topNInput=document.getElementById("topN");
+const startBtn=document.getElementById("startBtn");
+const stopBtn=document.getElementById("stopBtn");
+const clearBtn=document.getElementById("clearBtn");
+
+let running=false,pollTimer=null,storeMessages=[],counts=new Map(),allMsgCount=0,selectedUser=null;
+
+function escapeHtml(s){return (s+'').replace(/[&<>"']/g,m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+function pushMessage(author,text){
+  const time=Date.now();
+  const msg={author,text,time};
+  storeMessages.push(msg);allMsgCount++;msgCountEl.textContent=allMsgCount;
+  const el=document.createElement('div');
+  el.className='chat-msg';
+  el.innerHTML=`<div class="avatar">${(author[0]||'?').toUpperCase()}</div>
+  <div><div class="who">${escapeHtml(author)} <span class="small">${new Date(time).toLocaleTimeString()}</span></div>
+  <div class="text">${escapeHtml(text)}</div></div>`;
+  allChatsEl.appendChild(el);
+  if(autoScroll.checked) allChatsEl.scrollTop=allChatsEl.scrollHeight;
+  const target=targetInput.value.trim().toLowerCase();
+  if(target && text.toLowerCase().includes(target)){
+    if(!counts.has(author)) counts.set(author,[]);
+    counts.get(author).push(time);
+  }
+}
+function pruneCounts(winMs){const now=Date.now();for(const [a,t]of counts){counts.set(a,t.filter(x=>now-x<=winMs));if(counts.get(a).length==0)counts.delete(a);}}
+function rebuildLeaderboard(){
+  const winMs=(Number(timeWindowInput.value)||5)*1000;
+  pruneCounts(winMs);
+  const arr=Array.from(counts.entries()).map(([a,v])=>({a,count:v.length})).sort((x,y)=>y.count-x.count);
+  const topN=Number(topNInput.value)||10;
+  leaderboardEl.innerHTML='';
+  arr.slice(0,topN).forEach((item,i)=>{
+    const div=document.createElement('div');
+    div.className='lb-item';
+    div.innerHTML=`<div style="display:flex;align-items:center;gap:8px;">
+      <div class="avatar">${item.a[0].toUpperCase()}</div>
+      <div><b>${escapeHtml(item.a)}</b><div class="small">#${i+1}</div></div></div>
+      <div class="counts">${item.count}</div>`;
+    div.onclick=()=>selectUser(item.a);
+    leaderboardEl.appendChild(div);
+  });
+  userCountEl.textContent=counts.size;
+  lastUpdateEl.textContent=new Date().toLocaleTimeString();
+}
+function selectUser(a){
+  selectedUser=a;selectedUserTitle.textContent=`Selected user: ${a}`;
+  selectedUserBadge.textContent=(counts.get(a)?.length||0)+' msgs';
+  selectedUserChatsEl.innerHTML='';
+  storeMessages.filter(m=>m.author===a).forEach(m=>{
+    const e=document.createElement('div');
+    e.className='chat-msg';
+    e.innerHTML=`<div class="avatar">${m.author[0].toUpperCase()}</div>
+    <div><div class="who">${escapeHtml(m.author)} <span class="small">${new Date(m.time).toLocaleTimeString()}</span></div>
+    <div class="text">${escapeHtml(m.text)}</div></div>`;
+    selectedUserChatsEl.appendChild(e);
+  });
+}
+function clearAll(){
+  storeMessages=[];counts.clear();allChatsEl.innerHTML='';leaderboardEl.innerHTML='';
+  selectedUserChatsEl.innerHTML='';userCountEl.textContent=0;msgCountEl.textContent=0;
+  selectedUserBadge.textContent='0 msgs';selectedUserTitle.textContent='Selected user: (none)';
+}
+function simulate(){
+  const names=["UltraBhai","ArviisLive","Sneha","Aman","GamerAnu","Riya","Techie","Dev","Ankit"];
+  const texts=["REDEEM","redeem pls","Great stream","OP bro","Nice giveaway","REDEEM","Code kab milega","Ultra OP"];
+  pushMessage(names[Math.floor(Math.random()*names.length)],texts[Math.floor(Math.random()*texts.length)]);
+}
+function loop(){
+  if(!running)return;
+  if(simulateToggle.checked)simulate();
+  rebuildLeaderboard();
+  pollTimer=setTimeout(loop,1500);
+}
+startBtn.onclick=()=>{if(running)return;running=true;loop();startBtn.disabled=true;stopBtn.disabled=false;}
+stopBtn.onclick=()=>{running=false;startBtn.disabled=false;stopBtn.disabled=true;clearTimeout(pollTimer);}
+clearBtn.onclick=()=>clearAll();
+refreshBtn.onclick=()=>rebuildLeaderboard();
+targetInput.addEventListener('input',()=>rebuildLeaderboard());
+clearAll();
+stopBtn.disabled=true;
+</script>
+</body>
+  </html>
